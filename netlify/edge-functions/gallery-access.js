@@ -1,0 +1,95 @@
+const encoder = new TextEncoder();
+const TTL = 3600;
+const prefix = '/client-area/';
+const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+async function sign(secret, value) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, encoder.encode(value)));
+}
+function equal(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+export async function verifyPassword(password, record) {
+  const [scheme, iterations, salt, hash] = record.split('$');
+  if (scheme !== 'pbkdf2' || iterations !== '600000' || !/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{64}$/.test(hash)) throw new Error('Invalid password hash');
+  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations: 600000 }, key, 256);
+  return equal(hex(bits), hash);
+}
+function secure(response) {
+  const result = new Response(response.body, response);
+  result.headers.set('Cache-Control', 'private, no-store, max-age=0');
+  result.headers.set('Netlify-CDN-Cache-Control', 'no-store');
+  result.headers.set('CDN-Cache-Control', 'no-store');
+  result.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  result.headers.set('Referrer-Policy', 'no-referrer');
+  result.headers.set('X-Content-Type-Options', 'nosniff');
+  result.headers.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  return result;
+}
+function login(error = false) {
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Private photo gallery</title><style>body{font:18px system-ui;background:#faf8f5;color:#302c29;max-width:420px;margin:15vh auto;padding:24px}input,button{box-sizing:border-box;width:100%;padding:14px;margin:12px 0;font:inherit}button{background:#302c29;color:white;border:0;cursor:pointer}</style><main><h1>Private photo gallery</h1><p>Enter the password shared with you to view your photos.</p>${error ? '<p role="alert">Password incorrect. Please try again.</p>' : ''}<form method="post"><label for="password">Gallery password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"><button>View photos</button></form></main></html>`, {status: error ? 401 : 200, headers: {'Content-Type':'text/html; charset=utf-8'}});
+}
+export default async function handler(request, context) {
+  const url = new URL(request.url);
+  // Run on every path so alternate encoded paths cannot bypass the guard.
+  let path;
+  try { path = decodeURIComponent(url.pathname).replaceAll('\\', '/').replace(/\/+/g, '/'); }
+  catch { return secure(new Response('Invalid path', {status:400})); }
+  // Private photos must never be transformed into separately cached CDN URLs.
+  if (path === '/.netlify/images' || path.startsWith('/.netlify/images/')) return secure(new Response('Not found', {status:404}));
+  if (path !== '/client-area' && !path.startsWith(prefix)) return context.next();
+  // Canonical paths also ensure the login rate-limit route cannot be bypassed
+  // by encoding characters or repeating separators.
+  if (path !== url.pathname) return secure(new Response('Invalid path', {status:400}));
+  try {
+    if (url.protocol !== 'https:') return secure(new Response('HTTPS required', {status:403}));
+    const slug = path.slice(prefix.length).split('/')[0];
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return secure(new Response('Not found', {status:404}));
+    const records = JSON.parse(Netlify.env.get('GALLERY_PASSWORD_HASHES') || '{}');
+    const record = Object.hasOwn(records, slug) && records[slug];
+    const secret = Netlify.env.get('GALLERY_SESSION_SECRET');
+    if (typeof record !== 'string' || !secret || secret.length < 43) return secure(new Response('Gallery unavailable', {status:503}));
+    const cookieName = `__Host-gallery-${slug}`;
+    const token = (request.headers.get('cookie') || '').split(';').map(s => s.trim()).find(s => s.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
+    const [expiry, signature] = token.split('.');
+    const payload = `${slug}:${record}:${expiry}`;
+    const now = Math.floor(Date.now() / 1000);
+    const authenticated = /^\d+$/.test(expiry || '') && Number(expiry) > now && Number(expiry) <= now + TTL && equal(signature || '', await sign(secret, payload));
+    if (request.method === 'POST') {
+      if (request.headers.get('origin') !== url.origin) return secure(new Response('Forbidden', {status:403}));
+      if (path !== `${prefix}${slug}/_login`) return secure(new Response('Not found', {status:404}));
+      if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return secure(new Response('Unsupported form', {status:415}));
+      // Bound actual streamed bytes, not just the untrusted Content-Length header.
+      const reader = request.body?.getReader();
+      let body = '';
+      let length = 0;
+      if (reader) while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        length += value.length;
+        if (length > 2048) { await reader.cancel(); return secure(new Response('Form too large', {status:413})); }
+        body += new TextDecoder().decode(value);
+      }
+      const password = new URLSearchParams(body).get('password') || '';
+      if (password.length > 256 || !await verifyPassword(password, record)) return secure(login(true));
+      const expires = String(now + TTL);
+      const mac = await sign(secret, `${slug}:${record}:${expires}`);
+      return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/`, 'Set-Cookie':`${cookieName}=${expires}.${mac}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${TTL}`}}));
+    }
+    if (!['GET', 'HEAD'].includes(request.method)) return secure(new Response('Method not allowed', {status:405}));
+    if (!authenticated) {
+      if (path === `${prefix}${slug}/_login`) return secure(login());
+      return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/_login`}}));
+    }
+    if (path === `${prefix}${slug}/_login`) return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/`}}));
+    return secure(await context.next());
+  } catch {
+    // Never expose a protected file when configuration or authentication fails.
+    return secure(new Response('Gallery unavailable', {status:503}));
+  }
+}
+export const config = { path: '/*', onError: 'fail' };

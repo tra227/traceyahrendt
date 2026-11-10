@@ -22,3 +22,6 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Client photo originals stay outside source control
+/private-galleries/

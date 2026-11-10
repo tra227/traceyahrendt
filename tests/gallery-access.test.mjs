@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pbkdf2Sync } from 'node:crypto';
+import handler from '../netlify/edge-functions/gallery-access.js';
+const salt = 'a'.repeat(32);
+const record = `pbkdf2$600000$${salt}$${pbkdf2Sync('correct-password', salt, 600000, 32, 'sha256').toString('hex')}`;
+const env = {GALLERY_PASSWORD_HASHES: JSON.stringify({alpha: record, beta: record}), GALLERY_SESSION_SECRET:'s'.repeat(43)};
+globalThis.Netlify = { env: {get: name => env[name]} };
+let served = 0;
+const context = {next: async () => {served++; return new Response('PHOTO');}};
+const get = (path, cookie) => handler(new Request(`https://example.com${path}`, {headers:cookie ? {cookie} : {}}), context);
+const post = (password, origin = 'https://example.com') => handler(new Request('https://example.com/client-area/alpha/_login', {method:'POST', headers:{origin,'content-type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({password})}), context);
+test('protected gallery authentication, isolation and fail-closed behavior', async () => {
+  assert.equal((await get('/about/')).status, 200);
+  const baseline = served;
+  for (const path of ['/client-area/alpha/', '/client-area/alpha/photo.jpg', '/client-area/alpha/index.html']) {
+    const response = await get(path);
+    assert.equal(response.status,303);
+    assert.match(response.headers.get('Cache-Control'), /no-store/);
+  }
+  assert.equal(served, baseline);
+  assert.equal((await get('/%63lient-area/alpha/photo.jpg')).status,400);
+  assert.equal((await get('/.netlify/images?url=/client-area/alpha/photo.jpg')).status,404);
+  assert.equal((await post('wrong')).status,401);
+  assert.equal((await post('correct-password','https://evil.example')).status,403);
+  const login = await post('correct-password');
+  assert.equal(login.status,303);
+  const setCookie = login.headers.get('set-cookie');
+  assert.match(setCookie,/Secure; HttpOnly; SameSite=Strict/);
+  const cookie = setCookie.split(';')[0];
+  assert.equal(await (await get('/client-area/alpha/photo.jpg',cookie)).text(),'PHOTO');
+  assert.equal((await get('/client-area/beta/photo.jpg',cookie)).status,303);
+  assert.equal((await get('/client-area/alpha/photo.jpg',cookie + '0')).status,303);
+  assert.equal((await get('/client-area/alpha/photo.jpg',cookie.replace(/=\d+\./,'=1.'))).status,303);
+  env.GALLERY_PASSWORD_HASHES = JSON.stringify({alpha:record.replace(salt,'b'.repeat(32))});
+  assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,303);
+  env.GALLERY_PASSWORD_HASHES = 'broken';
+  assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,503);
+  env.GALLERY_PASSWORD_HASHES = '{}';
+  assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,503);
+});

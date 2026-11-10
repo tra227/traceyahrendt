@@ -1,0 +1,45 @@
+# Private client galleries
+
+Galleries live at `/client-area/<gallery-name>/`. Each gallery has its own password. All pages and original images beneath this path require a valid, gallery-specific login. No gallery list is published.
+
+## Netlify setup
+
+Run `node scripts/gallery-password.mjs smith-family` locally. It generates a random 32-character password (192 bits), a salted PBKDF2-SHA256 hash (600,000 iterations), and an initial session secret. Save the password in a password manager and share it privately. Never commit the output.
+
+In Netlify's project environment variables, add:
+
+- `GALLERY_PASSWORD_HASHES`: JSON object mapping gallery names to the generated hashes. Merge new entries into the existing object; do not replace other clients' entries.
+- `GALLERY_SESSION_SECRET`: generated random secret. Set once; keep it when adding clients. Changing it signs everyone out.
+
+Make variables available to **Functions**, including Edge Functions. Do not put them in `netlify.toml`. Configure production and only trusted deployment contexts; redeploy after changes. Do not enable Split Testing: Netlify does not execute Edge Functions on sites using Split Testing.
+
+Changing a gallery hash invalidates its existing cookies. Removing its entry blocks the gallery. Redeploy after either change. Login cookies expire after one hour, are HTTPS-only, HttpOnly, SameSite=Strict, and signed for the specific gallery and current hash. Login attempts are rate limited to 10 requests per minute per IP/domain by Netlify; enforcement may lag briefly.
+
+## Add photos
+
+Create a local folder (ignored by Git):
+
+```
+private-galleries/smith-family/
+  gallery.json
+  001.jpg
+  002.jpg
+```
+
+`gallery.json` contains:
+
+```json
+{"title":"Smith Family"}
+```
+
+Supported images: JPEG, PNG, WebP, AVIF. Export web-sized photos and strip GPS/other sensitive metadata before upload. Names control display order. The build copies photos directly into the protected path; do not use Hugo image processing, public `assets/`, `static/`, or public content for private photos. Those workflows can create unprotected copies. These galleries are separate from Hugo content and do not enter its sitemap, RSS, menus, or search index.
+
+The source folder is deliberately ignored by Git. A Git-triggered Netlify build cannot see local photos. Supply it through a trusted build-time download from private storage (set `GALLERY_SOURCE_DIR` if needed), or build locally with the folder present and deploy the complete project using Netlify CLI so it includes Edge Functions. Never drag-and-drop just `public/`: that omits authentication. Do not commit client photos to a public repository.
+
+Build locally with `hugo --gc --minify && node scripts/build-galleries.mjs`. Plain Hugo preview is NOT protected. Use Netlify Dev for authentication testing. Private files are still visible to people with repository, storage, or Netlify deploy-download access; grant those roles carefully. Previously public photos remain public until their old copies and deploys are removed.
+
+## Verify before sharing client links
+
+Deploy with dummy photos first. Check unauthenticated page and direct-image URLs, wrong passwords, correct login, gallery isolation, expiration, password rotation, missing settings, and alternate Netlify/preview hostnames. Verify the login rate-limit rule appears in Netlify's deploy summary. Check image-CDN and alternate encoded URL attempts cannot retrieve private photos. Do not add redirects or rewrites from public URLs to private files. Only upload real client photos after deployed checks pass.
+
+The local automated suite covers the access guard and cookie isolation; it does not substitute for Netlify deployment checks. No real galleries or secrets ship with this change.

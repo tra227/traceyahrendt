@@ -261,3 +261,7 @@ If editing locally, save, commit, and push your changes to `production` when rea
 - **If nothing changes:** confirm the commit reached the publishing branch and Netlify deployed that commit successfully. A failed build normally leaves the last successful site live.
 
 Avoid editing `public/` or `resources/`: those files are generated and your edits will be replaced. Leave `netlify.toml`, templates, and styling to your maintainer unless you are intentionally changing how the site works.
+
+## Private client photo galleries
+
+Separate passwords for `/client-area/<gallery-name>/` are supported through Netlify Edge Functions. See [private gallery setup](docs/private-galleries.md) for environment variables, photos, password rotation, and deployment checks.
