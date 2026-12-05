@@ -27,6 +27,11 @@ test('gallery build keeps originals under protected path and removes stale files
     assert.match(page,/action="\/print-requests\/thank-you\/"/);
     assert.match(page,/src="\/js\/print-selections.js"/);
     assert.match(page,/name="notes"/);
+    assert.match(page,/<dialog id="photo-viewer"/);
+    assert.match(page,/data-view-photo="0"/);
+    assert.match(page,/class="button viewer-select"/);
+    assert.match(page,/href="\/css\/client-gallery.css"/);
+    assert.match(page,/src="\/js\/gallery-viewer.js"/);
     assert.equal(await readFile(join(cwd,'public/client-area/family/photo.jpg'),'utf8'),'dummy-image');
     await assert.rejects(access(join(cwd,'public/client-area/family/gallery.json')));
     await rm(join(cwd,'assets/images/client-gallery'),{recursive:true});

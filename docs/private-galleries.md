@@ -50,7 +50,7 @@ The local automated suite covers the access guard and cookie isolation; it does 
 
 ## Print selections and email notifications
 
-Clients check photos in their gallery, enter their name and email, and use the notes field for print sizes and quantities. JavaScript combines selected filenames into a single `selected-photos` field. Requests include the gallery name and title; no photos or login secrets are attached. Opening a full-size photo uses a new tab so selections stay on the gallery page. Selections are not saved after leaving or refreshing the page.
+Clients check photos in their gallery, enter their name and email, and use the notes field for print sizes and quantities. JavaScript combines selected filenames into a single `selected-photos` field. Requests include the gallery name and title; no photos or login secrets are attached. Photos appear in a responsive grid. Opening a photo launches a gallery viewer with previous/next controls, arrow-key and swipe navigation, and a print-selection button. Selections stay synchronized with grid checkboxes when the viewer closes. Press Escape or use Close to return to the grid. The sticky selection count links to the print request form. Selections are not saved after leaving or refreshing the page.
 
 The `print-selections` Netlify Form is registered by `static/print-requests/index.html`, even when a build contains no client photos. The public declaration contains no client/gallery data. Requests go to a public Netlify Forms endpoint, with a spam-trap field; like the contact form, submission fields are client supplied and should be confirmed with the client before fulfilling an order. This feature does not take payment or automatically place print orders.
 

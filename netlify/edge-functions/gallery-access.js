@@ -29,7 +29,7 @@ function secure(response, allowScripts = false) {
   // no-referrer makes browsers send Origin: null, rejecting valid logins.
   result.headers.set('Referrer-Policy', 'same-origin');
   result.headers.set('X-Content-Type-Options', 'nosniff');
-  result.headers.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  result.headers.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (allowScripts) result.headers.set('Content-Security-Policy', result.headers.get('Content-Security-Policy') + "; script-src 'self'");
   return result;
 }

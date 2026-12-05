@@ -1,0 +1,62 @@
+const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+export function galleryPage(slug, title, photos) {
+  const cards = photos.map((photo, index) => `
+    <article class="photo-card">
+      <a class="photo-preview" href="${escape(encodeURIComponent(photo.name))}" data-view-photo="${index}" aria-label="View photo ${index + 1}: ${escape(photo.name)}">
+        <img src="${escape(encodeURIComponent(photo.name))}" alt="${escape(title)} — photo ${index + 1}" loading="lazy" decoding="async">
+        <span class="preview-hint" aria-hidden="true">View photo</span>
+      </a>
+      <label class="photo-choice"><input type="checkbox" data-print-photo="${escape(photo.name)}"><span><strong>Select for print</strong><span class="filename">${escape(photo.name)}</span></span></label>
+    </article>`).join('\n');
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>${escape(title)} | Tracey Ahrendt</title>
+  <link rel="stylesheet" href="/css/client-gallery.css">
+  <script src="/js/print-selections.js" defer></script>
+  <script src="/js/gallery-viewer.js" defer></script>
+</head>
+<body>
+<header class="gallery-header">
+  <a class="wordmark" href="/">Tracey Ahrendt <span>Photographic Artist</span></a>
+  <p class="eyebrow">Your private gallery · ${photos.length} photo${photos.length === 1 ? '' : 's'}</p>
+  <h1>${escape(title)}</h1>
+  <p>Explore your photos. Open any image for a closer look, and select your favorites for print.</p>
+  <p class="session-note">Access expires after one hour. Close this window when finished.</p>
+</header>
+<main>
+  <form id="print-selections" name="print-selections" method="POST" action="/print-requests/thank-you/" data-netlify="true" netlify-honeypot="bot-field">
+    <input type="hidden" name="form-name" value="print-selections">
+    <input type="hidden" name="gallery" value="${escape(slug)}">
+    <input type="hidden" name="gallery-title" value="${escape(title)}">
+    <input type="hidden" name="selected-photos">
+    <p hidden><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+    <div class="selection-bar"><p data-selection-status role="status" aria-live="polite">0 photos selected</p><a class="button button-outline" href="#print-request">Review &amp; send selections <span aria-hidden="true">↓</span></a></div>
+    <div class="photos">${cards}</div>
+    <section class="request" id="print-request">
+      <div><p class="eyebrow">Your favorites, in print</p><h2>Send your selections</h2><p>Add sizes, quantities, or questions below. Tracey will follow up to confirm details and pricing.</p><p class="session-note">This is a print request. No payment is taken here.</p></div>
+      <div class="request-fields">
+        <noscript><p>Please enable JavaScript to use the viewer and send print selections.</p></noscript>
+        <label for="client-name">Your name</label><input id="client-name" name="name" autocomplete="name" required maxlength="200">
+        <label for="client-email">Your email</label><input id="client-email" name="email" type="email" autocomplete="email" required maxlength="254">
+        <label for="print-notes">Notes — sizes and quantities</label><textarea id="print-notes" name="notes" maxlength="5000" placeholder="For example: 001.jpg — two 5×7 prints; 003.jpg — one 8×10 print."></textarea>
+        <button class="button" type="submit" disabled>Send print selections</button>
+      </div>
+    </section>
+  </form>
+</main>
+<dialog id="photo-viewer" aria-labelledby="viewer-title">
+  <div class="viewer-shell">
+    <div class="viewer-top"><div><p class="eyebrow" id="viewer-position" aria-live="polite"></p><h2 id="viewer-title"></h2></div><button type="button" class="viewer-close" aria-label="Close photo viewer">Close <span aria-hidden="true">×</span></button></div>
+    <div class="viewer-stage"><button class="viewer-prev" type="button" aria-label="Previous photo">‹</button><img class="viewer-image" alt=""><button class="viewer-next" type="button" aria-label="Next photo">›</button></div>
+    <p class="viewer-error" role="alert" hidden>Photo could not load. If your session expired, close this viewer and sign in again.</p>
+    <div class="viewer-bottom"><p>Use arrow keys or swipe to browse. Press Esc to close.</p><button class="button viewer-select" type="button" aria-pressed="false">Select for print</button></div>
+  </div>
+</dialog>
+</body>
+</html>`;
+}
