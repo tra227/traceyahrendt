@@ -21,7 +21,7 @@ Copy each existing hash from `GALLERY_PASSWORD_HASHES` into its new gallery vari
 
 ## Add photos
 
-Create a local folder (ignored by Git):
+Create a gallery folder and commit it with its photos:
 
 ```
 assets/images/client-gallery/vento/
@@ -38,7 +38,7 @@ assets/images/client-gallery/vento/
 
 Supported images: JPEG, PNG, WebP, AVIF. Export web-sized photos and strip GPS/other sensitive metadata before upload. Names control display order. The build copies photos directly into the protected path; the source directory `assets/images/client-gallery/` is excluded from Hugo’s asset mount. Do not place private photos in other asset directories, `static/`, or public content, and do not use Hugo image processing for them. Those workflows can create unprotected copies. These galleries are separate from Hugo content and do not enter its sitemap, RSS, menus, or search index.
 
-The default source folder is `assets/images/client-gallery/` (`GALLERY_SOURCE_DIR` can override it). Empty gallery folders are skipped until photos are added. The source folder is deliberately ignored by Git. A Git-triggered Netlify build cannot see local photos. Supply it through a trusted build-time download from private storage (set `GALLERY_SOURCE_DIR` if needed), or build locally with the folder present and deploy the complete project using Netlify CLI so it includes Edge Functions. Never drag-and-drop just `public/`: that omits authentication. Do not commit client photos to a public repository.
+The default source folder is `assets/images/client-gallery/` (`GALLERY_SOURCE_DIR` can override it). Commit gallery metadata and photos to Git so Netlify’s Git-triggered builds can include them. Empty gallery folders are skipped until photos are added. Keep each file below GitHub’s 100 MiB limit; files over 50 MiB trigger a warning. Keep the repository private for private client photos: website passwords do not restrict access through GitHub or repository history. Password hashes and the session secret remain in Netlify environment variables, never in Git. Never drag-and-drop just `public/`: that omits authentication.
 
 Build locally with `hugo --gc --minify && node scripts/build-galleries.mjs`. Plain Hugo preview is NOT protected. Use Netlify Dev for authentication testing. Private files are still visible to people with repository, storage, or Netlify deploy-download access; grant those roles carefully. Previously public photos remain public until their old copies and deploys are removed.
 

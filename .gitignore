@@ -23,6 +23,5 @@ Thumbs.db
 *.swo
 *~
 
-# Client photo originals stay outside source control
+# Legacy local-only gallery source
 /private-galleries/
-/assets/images/client-gallery/
