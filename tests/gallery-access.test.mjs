@@ -35,6 +35,9 @@ test('protected gallery authentication, isolation and fail-closed behavior', asy
   assert.equal((await get('/client-area/smith-family/')).status,303);
   const landing = await get('/client-area/');
   assert.equal(landing.status,200);
+  assert.equal(landing.headers.get('Referrer-Policy'),'same-origin');
+  const directLogin = await get('/client-area/alpha/_login');
+  assert.equal(directLogin.headers.get('Referrer-Policy'),'same-origin');
   const html = await landing.text();
   assert.match(html,/name="gallery"/);
   assert.match(html,/name="password"/);
@@ -53,6 +56,7 @@ test('protected gallery authentication, isolation and fail-closed behavior', asy
   assert.equal(await wrong.text(),await missing.text());
   assert.equal((await clientLogin('../alpha','correct-password')).status,401);
   assert.equal((await clientLogin('alpha','correct-password','https://evil.example')).status,403);
+  assert.equal((await clientLogin('alpha','correct-password','null')).status,403);
   assert.equal((await clientLogin('alpha','x'.repeat(3000))).status,413);
   env.GALLERY_PASSWORD_HASH_ALPHA = record.replace(salt,'b'.repeat(32));
   assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,303);

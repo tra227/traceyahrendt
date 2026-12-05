@@ -25,7 +25,9 @@ function secure(response, allowScripts = false) {
   result.headers.set('Netlify-CDN-Cache-Control', 'no-store');
   result.headers.set('CDN-Cache-Control', 'no-store');
   result.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  result.headers.set('Referrer-Policy', 'no-referrer');
+  // Native POST forms need their same-origin Origin header for CSRF checks.
+  // no-referrer makes browsers send Origin: null, rejecting valid logins.
+  result.headers.set('Referrer-Policy', 'same-origin');
   result.headers.set('X-Content-Type-Options', 'nosniff');
   result.headers.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (allowScripts) result.headers.set('Content-Security-Policy', result.headers.get('Content-Security-Policy') + "; script-src 'self'");
