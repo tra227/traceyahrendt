@@ -1,5 +1,6 @@
 const encoder = new TextEncoder();
-const TTL = 24 * 60 * 60;
+// Browsers limit persistent cookie lifetimes; renew on each gallery visit.
+const COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 const prefix = '/client-area/';
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 async function sign(secret, value) {
@@ -83,17 +84,16 @@ export default async function handler(request, context) {
     if (typeof record !== 'string' || !/^pbkdf2\$600000\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(record) || !secret || secret.length < 43) return secure(clientArea ? login(true, true) : new Response('Gallery unavailable', {status:503}));
     const cookieName = `__Host-gallery-${slug}`;
     const token = (request.headers.get('cookie') || '').split(';').map(s => s.trim()).find(s => s.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
-    const [expiry, signature] = token.split('.');
-    const payload = `${slug}:${record}:${expiry}`;
-    const now = Math.floor(Date.now() / 1000);
-    const authenticated = /^\d+$/.test(expiry || '') && Number(expiry) > now && Number(expiry) <= now + TTL && equal(signature || '', await sign(secret, payload));
+    const [version, signature, extra] = token.split('.');
+    // Honor unexpired legacy cookies, upgrading them on the next gallery visit.
+    const validVersion = version === 'v2' || (/^\d+$/.test(version || '') && Number(version) > Math.floor(Date.now() / 1000));
+    const authenticated = extra === undefined && validVersion && equal(signature || '', await sign(secret, `${slug}:${record}:${version}`));
+    const persistentCookie = async () => `${cookieName}=v2.${await sign(secret, `${slug}:${record}:v2`)}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}`;
     if (request.method === 'POST') {
       if (!clientArea && path !== `${prefix}${slug}/_login`) return secure(new Response('Not found', {status:404}));
       const password = form.get('password') || '';
       if (password.length > 256 || !await verifyPassword(password, record)) return secure(login(true, clientArea));
-      const expires = String(now + TTL);
-      const mac = await sign(secret, `${slug}:${record}:${expires}`);
-      return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/`, 'Set-Cookie':`${cookieName}=${expires}.${mac}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${TTL}`}}));
+      return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/`, 'Set-Cookie':await persistentCookie()}}));
     }
     if (!['GET', 'HEAD'].includes(request.method)) return secure(new Response('Method not allowed', {status:405}));
     if (!authenticated) {
@@ -101,7 +101,9 @@ export default async function handler(request, context) {
       return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/_login`}}));
     }
     if (path === `${prefix}${slug}/_login`) return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/`}}));
-    return secure(await context.next(), true);
+    const response = secure(await context.next(), true);
+    if (path === `${prefix}${slug}/` || path === `${prefix}${slug}/index.html`) response.headers.set('Set-Cookie', await persistentCookie());
+    return response;
   } catch {
     // Never expose a protected file when configuration or authentication fails.
     return secure(new Response('Gallery unavailable', {status:503}));

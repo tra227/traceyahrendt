@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pbkdf2Sync } from 'node:crypto';
+import { pbkdf2Sync, createHmac } from 'node:crypto';
 import handler from '../netlify/edge-functions/gallery-access.js';
 const salt = 'a'.repeat(32);
 const record = `pbkdf2$600000$${salt}$${pbkdf2Sync('correct-password', salt, 600000, 32, 'sha256').toString('hex')}`;
@@ -27,21 +27,28 @@ test('protected gallery authentication, isolation and fail-closed behavior', asy
   assert.equal(login.status,303);
   const setCookie = login.headers.get('set-cookie');
   assert.match(setCookie,/Secure; HttpOnly; SameSite=Strict/);
-  assert.match(setCookie,/Max-Age=86400(?:;|$)/);
-  const tokenExpiry = Number(setCookie.split('=')[1].split('.')[0]);
-  assert.ok(Math.abs(tokenExpiry - Math.floor(Date.now() / 1000) - 86400) <= 2);
+  assert.match(setCookie,/Max-Age=34560000(?:;|$)/);
   const originalNow = Date.now;
   try {
-    Date.now = () => originalNow() + 23 * 60 * 60 * 1000;
+    Date.now = () => originalNow() + 5 * 365 * 24 * 60 * 60 * 1000;
     assert.equal((await get('/client-area/alpha/photo.jpg',setCookie.split(';')[0])).status,200);
-    Date.now = () => originalNow() + 25 * 60 * 60 * 1000;
-    assert.equal((await get('/client-area/alpha/photo.jpg',setCookie.split(';')[0])).status,303);
   } finally { Date.now = originalNow; }
   const cookie = setCookie.split(';')[0];
+  const legacyExpiry = String(Math.floor(Date.now() / 1000) + 3600);
+  const legacyMac = createHmac('sha256', env.GALLERY_SESSION_SECRET).update(`alpha:${record}:${legacyExpiry}`).digest('hex');
+  const legacyResponse = await get('/client-area/alpha/', `__Host-gallery-alpha=${legacyExpiry}.${legacyMac}`);
+  assert.equal(legacyResponse.status,200);
+  assert.match(legacyResponse.headers.get('set-cookie'),/=v2\./);
+  const expired = String(Math.floor(Date.now() / 1000) - 1);
+  const expiredMac = createHmac('sha256', env.GALLERY_SESSION_SECRET).update(`alpha:${record}:${expired}`).digest('hex');
+  assert.equal((await get('/client-area/alpha/', `__Host-gallery-alpha=${expired}.${expiredMac}`)).status,303);
+
   assert.equal(await (await get('/client-area/alpha/photo.jpg',cookie)).text(),'PHOTO');
+  const renewed = await get('/client-area/alpha/',cookie);
+  assert.match(renewed.headers.get('set-cookie'),/Max-Age=34560000/);
   assert.equal((await get('/client-area/beta/photo.jpg',cookie)).status,303);
   assert.equal((await get('/client-area/alpha/photo.jpg',cookie + '0')).status,303);
-  assert.equal((await get('/client-area/alpha/photo.jpg',cookie.replace(/=\d+\./,'=1.'))).status,303);
+  assert.equal((await get('/client-area/alpha/photo.jpg',cookie.replace('=v2.', '=v1.'))).status,303);
   assert.equal((await get('/client-area/smith-family/')).status,303);
   const landing = await get('/client-area/');
   assert.equal(landing.status,200);

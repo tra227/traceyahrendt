@@ -21,6 +21,7 @@ test('gallery build keeps originals under protected path and removes stale files
     assert.match(page,/Family &lt;test&gt;/);
     await assert.rejects(access(join(cwd,'public/client-area/vento')));
     assert.match(page,/noindex,nofollow,noarchive/);
+    assert.doesNotMatch(page,/Your login session will expire|Access expires/);
     assert.match(page,/data-print-photo="photo.jpg"/);
     assert.match(page,/name="gallery" value="family"/);
     assert.match(page,/name="gallery-title" value="Family &lt;test&gt;"/);
