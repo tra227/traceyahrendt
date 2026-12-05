@@ -265,3 +265,9 @@ Avoid editing `public/` or `resources/`: those files are generated and your edit
 ## Private client photo galleries
 
 Separate passwords for `/client-area/<gallery-name>/` are supported through Netlify Edge Functions. See [private gallery setup](docs/private-galleries.md) for environment variables, photos, password rotation, and deployment checks.
+
+## Contact form (Netlify Forms)
+
+The Contact page uses Netlify Forms with the form name `contact`, a hidden spam-trap field, and a thank-you page at `/contact/thank-you/`. No Formspree account or form environment variables are needed.
+
+In the Netlify project, open **Forms** and enable form detection, then deploy the site. Confirm `contact` appears in Forms. To receive email alerts, configure a form submission notification to Tracey's email in Netlify; collecting submissions does not automatically set up email notifications. After deployment, submit a test through the live Contact page and verify both the thank-you page and the submission in Netlify. Local Hugo preview cannot process Netlify submissions.
