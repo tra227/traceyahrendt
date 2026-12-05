@@ -13,7 +13,7 @@ In Netlify's project environment variables, add:
 
 Make variables available to **Functions**, including Edge Functions. Do not put them in `netlify.toml`. Configure production and only trusted deployment contexts; redeploy after changes. Do not enable Split Testing: Netlify does not execute Edge Functions on sites using Split Testing.
 
-Changing a gallery hash invalidates its existing cookies. Removing its variable blocks the gallery. Redeploy after either change. Login cookies expire after one hour, are HTTPS-only, HttpOnly, SameSite=Strict, and signed for the specific gallery and current hash. Login attempts are rate limited to 10 requests per minute per IP/domain by Netlify; enforcement may lag briefly.
+Changing a gallery hash invalidates its existing cookies. Removing its variable blocks the gallery. Redeploy after either change. Login cookies expire after 24 hours, are HTTPS-only, HttpOnly, SameSite=Strict, and signed for the specific gallery and current hash. Login attempts are rate limited to 10 requests per minute per IP/domain by Netlify; enforcement may lag briefly.
 
 ### Migrating from the JSON variable
 

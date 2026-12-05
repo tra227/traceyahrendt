@@ -1,5 +1,5 @@
 const encoder = new TextEncoder();
-const TTL = 3600;
+const TTL = 24 * 60 * 60;
 const prefix = '/client-area/';
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 async function sign(secret, value) {

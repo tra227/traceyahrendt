@@ -27,6 +27,16 @@ test('protected gallery authentication, isolation and fail-closed behavior', asy
   assert.equal(login.status,303);
   const setCookie = login.headers.get('set-cookie');
   assert.match(setCookie,/Secure; HttpOnly; SameSite=Strict/);
+  assert.match(setCookie,/Max-Age=86400(?:;|$)/);
+  const tokenExpiry = Number(setCookie.split('=')[1].split('.')[0]);
+  assert.ok(Math.abs(tokenExpiry - Math.floor(Date.now() / 1000) - 86400) <= 2);
+  const originalNow = Date.now;
+  try {
+    Date.now = () => originalNow() + 23 * 60 * 60 * 1000;
+    assert.equal((await get('/client-area/alpha/photo.jpg',setCookie.split(';')[0])).status,200);
+    Date.now = () => originalNow() + 25 * 60 * 60 * 1000;
+    assert.equal((await get('/client-area/alpha/photo.jpg',setCookie.split(';')[0])).status,303);
+  } finally { Date.now = originalNow; }
   const cookie = setCookie.split(';')[0];
   assert.equal(await (await get('/client-area/alpha/photo.jpg',cookie)).text(),'PHOTO');
   assert.equal((await get('/client-area/beta/photo.jpg',cookie)).status,303);

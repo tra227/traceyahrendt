@@ -26,7 +26,7 @@ export function galleryPage(slug, title, photos) {
   <p class="eyebrow">Your private gallery · ${photos.length} photo${photos.length === 1 ? '' : 's'}</p>
   <h1>${escape(title)}</h1>
   <p>Explore your photos. Open any image for a closer look, and select your favorites for print.</p>
-  <p class="session-note">Access expires after one hour. Close this window when finished.</p>
+  <p class="session-note">Access expires after 24 hours. Close this window when finished.</p>
 </header>
 <main>
   <form id="print-selections" name="print-selections" method="POST" action="/print-requests/thank-you/" data-netlify="true" netlify-honeypot="bot-field">
