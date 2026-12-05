@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Print selections | Tracey Ahrendt</title>
+<p>To select photos for print, please <a href="/client-area/">sign in to your client gallery</a>.</p>
+<!-- Netlify registers this fixed schema even when no private galleries ship in a build.
+     This page never contains client names, gallery names, or photo filenames. -->
+<form name="print-selections" method="POST" action="/print-requests/thank-you/" data-netlify="true" netlify-honeypot="bot-field" hidden>
+  <input type="hidden" name="form-name" value="print-selections">
+  <input name="bot-field">
+  <input name="gallery">
+  <input name="gallery-title">
+  <input name="name">
+  <input type="email" name="email">
+  <textarea name="selected-photos"></textarea>
+  <textarea name="notes"></textarea>
+</form>
+</html>

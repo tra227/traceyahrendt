@@ -47,3 +47,11 @@ Build locally with `hugo --gc --minify && node scripts/build-galleries.mjs`. Pla
 Deploy with dummy photos first. Check unauthenticated page and direct-image URLs, wrong passwords, correct login, gallery isolation, expiration, password rotation, missing settings, and alternate Netlify/preview hostnames. Verify the login rate-limit rule appears in Netlify's deploy summary. Check image-CDN and alternate encoded URL attempts cannot retrieve private photos. Do not add redirects or rewrites from public URLs to private files. Only upload real client photos after deployed checks pass.
 
 The local automated suite covers the access guard and cookie isolation; it does not substitute for Netlify deployment checks. No real galleries or secrets ship with this change.
+
+## Print selections and email notifications
+
+Clients check photos in their gallery, enter their name and email, and use the notes field for print sizes and quantities. JavaScript combines selected filenames into a single `selected-photos` field. Requests include the gallery name and title; no photos or login secrets are attached. Opening a full-size photo uses a new tab so selections stay on the gallery page. Selections are not saved after leaving or refreshing the page.
+
+The `print-selections` Netlify Form is registered by `static/print-requests/index.html`, even when a build contains no client photos. The public declaration contains no client/gallery data. Requests go to a public Netlify Forms endpoint, with a spam-trap field; like the contact form, submission fields are client supplied and should be confirmed with the client before fulfilling an order. This feature does not take payment or automatically place print orders.
+
+After deployment, confirm **Forms → Enable form detection** is enabled and `print-selections` appears. Under **Forms → Submission notifications → Add notification → Email**, choose `print-selections` and enter **traceyahrendt@gmail.com**. Complete Netlify's email confirmation if requested. An existing notification covering all forms may already cover it; avoid duplicate notifications. Send a test request with selected photos and notes, then confirm both its Netlify submission and Gmail notification. The thank-you page confirms submission, not email delivery. No Gmail password, API key, or new environment variable is required.

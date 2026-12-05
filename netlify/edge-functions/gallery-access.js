@@ -19,7 +19,7 @@ export async function verifyPassword(password, record) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations: 600000 }, key, 256);
   return equal(hex(bits), hash);
 }
-function secure(response) {
+function secure(response, allowScripts = false) {
   const result = new Response(response.body, response);
   result.headers.set('Cache-Control', 'private, no-store, max-age=0');
   result.headers.set('Netlify-CDN-Cache-Control', 'no-store');
@@ -28,6 +28,7 @@ function secure(response) {
   result.headers.set('Referrer-Policy', 'no-referrer');
   result.headers.set('X-Content-Type-Options', 'nosniff');
   result.headers.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  if (allowScripts) result.headers.set('Content-Security-Policy', result.headers.get('Content-Security-Policy') + "; script-src 'self'");
   return result;
 }
 function login(error = false, clientArea = false) {
@@ -98,7 +99,7 @@ export default async function handler(request, context) {
       return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/_login`}}));
     }
     if (path === `${prefix}${slug}/_login`) return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/`}}));
-    return secure(await context.next());
+    return secure(await context.next(), true);
   } catch {
     // Never expose a protected file when configuration or authentication fails.
     return secure(new Response('Gallery unavailable', {status:503}));

@@ -17,6 +17,12 @@ test('gallery build keeps originals under protected path and removes stale files
     const page = await readFile(join(cwd,'public/client-area/family/index.html'),'utf8');
     assert.match(page,/Family &lt;test&gt;/);
     assert.match(page,/noindex,nofollow,noarchive/);
+    assert.match(page,/data-print-photo="photo.jpg"/);
+    assert.match(page,/name="gallery" value="family"/);
+    assert.match(page,/name="gallery-title" value="Family &lt;test&gt;"/);
+    assert.match(page,/action="\/print-requests\/thank-you\/"/);
+    assert.match(page,/src="\/js\/print-selections.js"/);
+    assert.match(page,/name="notes"/);
     assert.equal(await readFile(join(cwd,'public/client-area/family/photo.jpg'),'utf8'),'dummy-image');
     await assert.rejects(access(join(cwd,'public/client-area/family/gallery.json')));
     await rm(join(cwd,'private-galleries'),{recursive:true});
