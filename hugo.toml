@@ -47,6 +47,7 @@ theme = 'flavor'
   [[module.mounts]]
     source = 'assets'
     target = 'assets'
+    files = ['! images/client-gallery/**']
   [[module.mounts]]
     source = 'static'
     target = 'assets'

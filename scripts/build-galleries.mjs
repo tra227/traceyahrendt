@@ -1,6 +1,6 @@
 import { readdir, readFile, mkdir, copyFile, rm, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-const root = resolve(process.env.GALLERY_SOURCE_DIR || 'private-galleries');
+const root = resolve(process.env.GALLERY_SOURCE_DIR || 'assets/images/client-gallery');
 const output = resolve('public/client-area');
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Remove stale galleries on rebuild, including galleries removed from the source.
@@ -15,7 +15,10 @@ for (const entry of entries) {
   if (typeof meta.title !== 'string' || !meta.title.trim()) throw new Error('Gallery title required.');
   const files = await readdir(dir, { withFileTypes: true });
   const photos = files.filter(f => f.isFile() && /\.(jpe?g|png|webp|avif)$/i.test(f.name)).sort((a,b) => a.name.localeCompare(b.name));
-  if (!photos.length) throw new Error(`No photos in gallery ${entry.name}`);
+  if (!photos.length) {
+    console.warn(`Skipping empty gallery: ${entry.name}`);
+    continue;
+  }
   const dest = join(output, entry.name);
   await mkdir(dest, {recursive:true});
   for (const photo of photos) await copyFile(join(dir, photo.name), join(dest, photo.name));

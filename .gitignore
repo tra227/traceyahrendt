@@ -25,3 +25,4 @@ Thumbs.db
 
 # Client photo originals stay outside source control
 /private-galleries/
+/assets/images/client-gallery/
