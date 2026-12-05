@@ -30,8 +30,23 @@ function secure(response) {
   result.headers.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   return result;
 }
-function login(error = false) {
-  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Private photo gallery</title><style>body{font:18px system-ui;background:#faf8f5;color:#302c29;max-width:420px;margin:15vh auto;padding:24px}input,button{box-sizing:border-box;width:100%;padding:14px;margin:12px 0;font:inherit}button{background:#302c29;color:white;border:0;cursor:pointer}</style><main><h1>Private photo gallery</h1><p>Enter the password shared with you to view your photos.</p>${error ? '<p role="alert">Password incorrect. Please try again.</p>' : ''}<form method="post"><label for="password">Gallery password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"><button>View photos</button></form></main></html>`, {status: error ? 401 : 200, headers: {'Content-Type':'text/html; charset=utf-8'}});
+function login(error = false, clientArea = false) {
+  const galleryField = clientArea ? '<label for="gallery">Gallery name</label><input id="gallery" name="gallery" type="text" autocomplete="username" placeholder="smith-family" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" autocapitalize="none" spellcheck="false" required>' : '';
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Client Area | Tracey Ahrendt</title><style>body{font:18px system-ui;background:#faf8f5;color:#302c29;max-width:440px;margin:8vh auto;padding:24px}a{color:inherit}h1{font:normal 2.5rem Georgia}input,button{box-sizing:border-box;width:100%;padding:14px;margin:12px 0 24px;font:inherit}button{background:#302c29;color:white;border:0;cursor:pointer}input{border:1px solid #8c8178;border-radius:3px}label{display:block}</style><main><a href="/">Tracey Ahrendt · Home</a><h1>${clientArea ? 'Client Area' : 'Private photo gallery'}</h1><p>${clientArea ? 'Enter the gallery name and password shared with you to view your photos.' : 'Enter the password shared with you to view your photos.'}</p>${error ? '<p role="alert">Gallery name or password incorrect. Please try again.</p>' : ''}<form method="post"${clientArea ? ' action="/client-area/_login"' : ''}>${galleryField}<label for="password">Gallery password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"><button>View photos</button></form></main></html>`, {status: error ? 401 : 200, headers: {'Content-Type':'text/html; charset=utf-8'}});
+}
+async function readForm(request) {
+  const reader = request.body?.getReader();
+  const decoder = new TextDecoder();
+  let body = '';
+  let length = 0;
+  if (reader) while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > 2048) { await reader.cancel(); return null; }
+    body += decoder.decode(value, {stream: true});
+  }
+  return new URLSearchParams(body + decoder.decode());
 }
 export default async function handler(request, context) {
   const url = new URL(request.url);
@@ -47,12 +62,22 @@ export default async function handler(request, context) {
   if (path !== url.pathname) return secure(new Response('Invalid path', {status:400}));
   try {
     if (url.protocol !== 'https:') return secure(new Response('HTTPS required', {status:403}));
-    const slug = path.slice(prefix.length).split('/')[0];
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return secure(new Response('Not found', {status:404}));
+    const clientArea = ['/client-area', '/client-area/', '/client-area/_login'].includes(path);
+    if (clientArea && ['GET', 'HEAD'].includes(request.method)) return secure(login(false, true));
+    let form;
+    if (request.method === 'POST') {
+      if (request.headers.get('origin') !== url.origin) return secure(new Response('Forbidden', {status:403}));
+      if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return secure(new Response('Unsupported form', {status:415}));
+      form = await readForm(request);
+      if (!form) return secure(new Response('Form too large', {status:413}));
+    }
+    if (clientArea && (request.method !== 'POST' || path !== '/client-area/_login')) return secure(new Response('Method not allowed', {status:405}));
+    const slug = clientArea ? (form.get('gallery') || '').trim().toLowerCase() : path.slice(prefix.length).split('/')[0];
+    if (slug.length > 100 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return secure(clientArea ? login(true, true) : new Response('Not found', {status:404}));
     const variable = `GALLERY_PASSWORD_HASH_${slug.replaceAll('-', '_').toUpperCase()}`;
     const record = Netlify.env.get(variable);
     const secret = Netlify.env.get('GALLERY_SESSION_SECRET');
-    if (typeof record !== 'string' || !/^pbkdf2\$600000\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(record) || !secret || secret.length < 43) return secure(new Response('Gallery unavailable', {status:503}));
+    if (typeof record !== 'string' || !/^pbkdf2\$600000\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(record) || !secret || secret.length < 43) return secure(clientArea ? login(true, true) : new Response('Gallery unavailable', {status:503}));
     const cookieName = `__Host-gallery-${slug}`;
     const token = (request.headers.get('cookie') || '').split(';').map(s => s.trim()).find(s => s.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
     const [expiry, signature] = token.split('.');
@@ -60,22 +85,9 @@ export default async function handler(request, context) {
     const now = Math.floor(Date.now() / 1000);
     const authenticated = /^\d+$/.test(expiry || '') && Number(expiry) > now && Number(expiry) <= now + TTL && equal(signature || '', await sign(secret, payload));
     if (request.method === 'POST') {
-      if (request.headers.get('origin') !== url.origin) return secure(new Response('Forbidden', {status:403}));
-      if (path !== `${prefix}${slug}/_login`) return secure(new Response('Not found', {status:404}));
-      if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return secure(new Response('Unsupported form', {status:415}));
-      // Bound actual streamed bytes, not just the untrusted Content-Length header.
-      const reader = request.body?.getReader();
-      let body = '';
-      let length = 0;
-      if (reader) while (true) {
-        const {done, value} = await reader.read();
-        if (done) break;
-        length += value.length;
-        if (length > 2048) { await reader.cancel(); return secure(new Response('Form too large', {status:413})); }
-        body += new TextDecoder().decode(value);
-      }
-      const password = new URLSearchParams(body).get('password') || '';
-      if (password.length > 256 || !await verifyPassword(password, record)) return secure(login(true));
+      if (!clientArea && path !== `${prefix}${slug}/_login`) return secure(new Response('Not found', {status:404}));
+      const password = form.get('password') || '';
+      if (password.length > 256 || !await verifyPassword(password, record)) return secure(login(true, clientArea));
       const expires = String(now + TTL);
       const mac = await sign(secret, `${slug}:${record}:${expires}`);
       return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/`, 'Set-Cookie':`${cookieName}=${expires}.${mac}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${TTL}`}}));

@@ -1,6 +1,6 @@
 # Private client galleries
 
-Galleries live at `/client-area/<gallery-name>/`. Each gallery has its own password. All pages and original images beneath this path require a valid, gallery-specific login. No gallery list is published.
+Galleries live at `/client-area/<gallery-name>/`. Each gallery has its own password. All pages and original images beneath this path require a valid, gallery-specific login. No gallery list is published. The public **Client Area** menu link opens `/client-area/`, where clients enter their gallery name (for example, `smith-family`) and password in one form. Passwords are submitted by POST and never included in the URL. Direct gallery links still work.
 
 ## Netlify setup
 

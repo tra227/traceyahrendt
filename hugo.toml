@@ -32,6 +32,11 @@ theme = 'flavor'
     url = "/contact/"
     weight = 5
 
+  [[menu.main]]
+    name = "Client Area"
+    url = "/client-area/"
+    weight = 6
+
 [markup]
   [markup.goldmark]
     [markup.goldmark.renderer]
