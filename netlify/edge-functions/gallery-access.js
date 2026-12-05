@@ -49,10 +49,10 @@ export default async function handler(request, context) {
     if (url.protocol !== 'https:') return secure(new Response('HTTPS required', {status:403}));
     const slug = path.slice(prefix.length).split('/')[0];
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return secure(new Response('Not found', {status:404}));
-    const records = JSON.parse(Netlify.env.get('GALLERY_PASSWORD_HASHES') || '{}');
-    const record = Object.hasOwn(records, slug) && records[slug];
+    const variable = `GALLERY_PASSWORD_HASH_${slug.replaceAll('-', '_').toUpperCase()}`;
+    const record = Netlify.env.get(variable);
     const secret = Netlify.env.get('GALLERY_SESSION_SECRET');
-    if (typeof record !== 'string' || !secret || secret.length < 43) return secure(new Response('Gallery unavailable', {status:503}));
+    if (typeof record !== 'string' || !/^pbkdf2\$600000\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(record) || !secret || secret.length < 43) return secure(new Response('Gallery unavailable', {status:503}));
     const cookieName = `__Host-gallery-${slug}`;
     const token = (request.headers.get('cookie') || '').split(';').map(s => s.trim()).find(s => s.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
     const [expiry, signature] = token.split('.');

@@ -8,12 +8,16 @@ Run `node scripts/gallery-password.mjs smith-family` locally. It generates a ran
 
 In Netlify's project environment variables, add:
 
-- `GALLERY_PASSWORD_HASHES`: JSON object mapping gallery names to the generated hashes. Merge new entries into the existing object; do not replace other clients' entries.
+- `GALLERY_PASSWORD_HASH_SMITH_FAMILY`: generated hash for `/client-area/smith-family/`. Paste the hash exactly, without quotes or JSON. Add a separate variable for each gallery; for example, `/client-area/jones-wedding/` uses `GALLERY_PASSWORD_HASH_JONES_WEDDING`. Gallery names become uppercase, with hyphens replaced by underscores.
 - `GALLERY_SESSION_SECRET`: generated random secret. Set once; keep it when adding clients. Changing it signs everyone out.
 
 Make variables available to **Functions**, including Edge Functions. Do not put them in `netlify.toml`. Configure production and only trusted deployment contexts; redeploy after changes. Do not enable Split Testing: Netlify does not execute Edge Functions on sites using Split Testing.
 
-Changing a gallery hash invalidates its existing cookies. Removing its entry blocks the gallery. Redeploy after either change. Login cookies expire after one hour, are HTTPS-only, HttpOnly, SameSite=Strict, and signed for the specific gallery and current hash. Login attempts are rate limited to 10 requests per minute per IP/domain by Netlify; enforcement may lag briefly.
+Changing a gallery hash invalidates its existing cookies. Removing its variable blocks the gallery. Redeploy after either change. Login cookies expire after one hour, are HTTPS-only, HttpOnly, SameSite=Strict, and signed for the specific gallery and current hash. Login attempts are rate limited to 10 requests per minute per IP/domain by Netlify; enforcement may lag briefly.
+
+### Migrating from the JSON variable
+
+Copy each existing hash from `GALLERY_PASSWORD_HASHES` into its new gallery variable, keeping the hash unchanged. Keep `GALLERY_SESSION_SECRET` unchanged. The new code only reads individual variables; missing variables block the corresponding galleries. Redeploy with the new variables and code, then remove the old JSON variable.
 
 ## Add photos
 
