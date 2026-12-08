@@ -8,6 +8,7 @@ export function galleryPage(slug, title, photos) {
         <span class="preview-hint" aria-hidden="true">View photo</span>
       </a>
       <label class="photo-choice"><input type="checkbox" data-print-photo="${escape(photo.name)}"><span><strong>Select for print</strong><span class="filename">${escape(photo.name)}</span></span></label>
+      <a class="photo-download" href="${escape(encodeURIComponent(photo.name))}" download="${escape(photo.name)}" aria-label="Download ${escape(photo.name)}">Download photo <span aria-hidden="true">↓</span></a>
     </article>`).join('\n');
   return `<!doctype html>
 <html lang="en">
@@ -25,7 +26,7 @@ export function galleryPage(slug, title, photos) {
   <a class="wordmark" href="/">Tracey Ahrendt <span>Photographic Artist</span></a>
   <p class="eyebrow">Your private gallery · ${photos.length} photo${photos.length === 1 ? '' : 's'}</p>
   <h1>${escape(title)}</h1>
-  <p>Explore your photos. Open any image for a closer look, and select your favorites for print.</p>
+  <p>Explore your photos. Open any image for a closer look, download photos, or select your favorites for print.</p>
 </header>
 <main>
   <form id="print-selections" name="print-selections" method="POST" action="/print-requests/thank-you/" data-netlify="true" netlify-honeypot="bot-field">
@@ -53,7 +54,7 @@ export function galleryPage(slug, title, photos) {
     <div class="viewer-top"><div><p class="eyebrow" id="viewer-position" aria-live="polite"></p><h2 id="viewer-title"></h2></div><button type="button" class="viewer-close" aria-label="Close photo viewer">Close <span aria-hidden="true">×</span></button></div>
     <div class="viewer-stage"><button class="viewer-prev" type="button" aria-label="Previous photo">‹</button><img class="viewer-image" alt=""><button class="viewer-next" type="button" aria-label="Next photo">›</button></div>
     <p class="viewer-error" role="alert" hidden>Photo could not load. Close this viewer and try signing in again.</p>
-    <div class="viewer-bottom"><p>Use arrow keys or swipe to browse. Press Esc to close.</p><button class="button viewer-select" type="button" aria-pressed="false">Select for print</button></div>
+    <div class="viewer-bottom"><p>Use arrow keys or swipe to browse. Press Esc to close.</p><div class="viewer-actions"><a class="button viewer-download" href="${escape(encodeURIComponent(photos[0].name))}" download="${escape(photos[0].name)}">Download photo <span aria-hidden="true">↓</span></a><button class="button viewer-select" type="button" aria-pressed="false">Select for print</button></div></div>
   </div>
 </dialog>
 </body>

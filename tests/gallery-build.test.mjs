@@ -30,6 +30,8 @@ test('gallery build keeps originals under protected path and removes stale files
     assert.match(page,/name="notes"/);
     assert.match(page,/<dialog id="photo-viewer"/);
     assert.match(page,/data-view-photo="0"/);
+    assert.match(page,/class="photo-download" href="photo.jpg" download="photo.jpg"/);
+    assert.match(page,/class="button viewer-download" href="photo.jpg" download="photo.jpg"/);
     assert.match(page,/class="button viewer-select"/);
     assert.match(page,/href="\/css\/client-gallery.css"/);
     assert.match(page,/src="\/js\/gallery-viewer.js"/);

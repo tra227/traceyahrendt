@@ -7,6 +7,7 @@
   const title = dialog.querySelector('#viewer-title');
   const position = dialog.querySelector('#viewer-position');
   const select = dialog.querySelector('.viewer-select');
+  const download = dialog.querySelector('.viewer-download');
   const previous = dialog.querySelector('.viewer-prev');
   const next = dialog.querySelector('.viewer-next');
   const close = dialog.querySelector('.viewer-close');
@@ -23,6 +24,9 @@
     index = Math.max(0, Math.min(links.length - 1, value));
     error.hidden = true;
     image.src = links[index].href;
+    download.href = links[index].href;
+    download.download = boxes[index].dataset.printPhoto;
+    download.setAttribute('aria-label', `Download ${boxes[index].dataset.printPhoto}`);
     image.alt = links[index].querySelector('img').alt;
     title.textContent = boxes[index].dataset.printPhoto;
     position.textContent = `Photo ${index + 1} of ${links.length}`;
