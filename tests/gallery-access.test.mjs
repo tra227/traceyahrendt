@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pbkdf2Sync, createHmac } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import handler from '../netlify/edge-functions/gallery-access.js';
-const salt = 'a'.repeat(32);
-const record = `pbkdf2$600000$${salt}$${pbkdf2Sync('correct-password', salt, 600000, 32, 'sha256').toString('hex')}`;
-const env = {GALLERY_PASSWORD_HASH_ALPHA: record, GALLERY_PASSWORD_HASH_BETA: record, GALLERY_PASSWORD_HASH_SMITH_FAMILY: record, GALLERY_SESSION_SECRET:'s'.repeat(43)};
+const record = 'correct-password';
+const env = {GALLERY_PASSWORD_ALPHA: record, GALLERY_PASSWORD_BETA: record, GALLERY_PASSWORD_SMITH_FAMILY: record, GALLERY_SESSION_SECRET:'s'.repeat(43)};
 globalThis.Netlify = { env: {get: name => env[name]} };
 let served = 0;
 const context = {next: async () => {served++; return new Response('PHOTO');}};
@@ -22,11 +21,14 @@ test('protected gallery authentication, isolation and fail-closed behavior', asy
   assert.equal((await get('/%63lient-area/alpha/photo.jpg')).status,400);
   assert.equal((await get('/.netlify/images?url=/client-area/alpha/photo.jpg')).status,404);
   assert.equal((await post('wrong')).status,401);
+  assert.equal((await post('Correct-password')).status,401);
+  assert.equal((await post('correct-password ')).status,401);
   assert.equal((await post('correct-password','https://evil.example')).status,403);
   const login = await post('correct-password');
   assert.equal(login.status,303);
   const setCookie = login.headers.get('set-cookie');
   assert.match(setCookie,/Secure; HttpOnly; SameSite=Strict/);
+  assert.ok(!setCookie.includes(record));
   assert.match(setCookie,/Max-Age=34560000(?:;|$)/);
   const originalNow = Date.now;
   try {
@@ -59,6 +61,7 @@ test('protected gallery authentication, isolation and fail-closed behavior', asy
   assert.match(html,/name="gallery"/);
   assert.match(html,/name="password"/);
   assert.doesNotMatch(html,/alpha|beta|smith-family.*option/);
+  assert.ok(!html.includes(record));
   const clientLogin = (gallery, password, origin = 'https://example.com') => handler(new Request('https://example.com/client-area/_login', {method:'POST', headers:{origin,'content-type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({gallery,password})}), context);
   const clientSuccess = await clientLogin(' Smith-Family ', 'correct-password');
   assert.equal(clientSuccess.status,303);
@@ -75,11 +78,18 @@ test('protected gallery authentication, isolation and fail-closed behavior', asy
   assert.equal((await clientLogin('alpha','correct-password','https://evil.example')).status,403);
   assert.equal((await clientLogin('alpha','correct-password','null')).status,403);
   assert.equal((await clientLogin('alpha','x'.repeat(3000))).status,413);
-  env.GALLERY_PASSWORD_HASH_ALPHA = record.replace(salt,'b'.repeat(32));
+  env.GALLERY_PASSWORD_ALPHA = 'new-password';
   assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,303);
-  env.GALLERY_PASSWORD_HASH_ALPHA = 'broken';
+  assert.equal((await post('correct-password')).status,401);
+  assert.equal((await post('new-password')).status,303);
+  env.GALLERY_PASSWORD_ALPHA = '';
   assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,503);
-  delete env.GALLERY_PASSWORD_HASH_ALPHA;
+  env.GALLERY_PASSWORD_ALPHA = ' '.repeat(5);
+  assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,503);
+  env.GALLERY_PASSWORD_ALPHA = 'x'.repeat(257);
+  assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,503);
+  delete env.GALLERY_PASSWORD_ALPHA;
+  env.GALLERY_PASSWORD_HASH_ALPHA = 'unused-legacy-value';
   assert.equal((await get('/client-area/alpha/photo.jpg',cookie)).status,503);
   assert.equal((await get('/client-area/beta/')).status,303);
 });
