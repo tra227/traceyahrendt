@@ -34,6 +34,10 @@ function secure(response, allowScripts = false) {
   if (allowScripts) result.headers.set('Content-Security-Policy', result.headers.get('Content-Security-Policy') + "; script-src 'self'");
   return result;
 }
+function unavailable(code) {
+  // Safe diagnostics only: never include variable values or exception details.
+  return new Response('Gallery unavailable', {status:503, headers:{'X-Gallery-Error':code}});
+}
 function login(error = false, clientArea = false) {
   const galleryField = clientArea ? '<label for="gallery">Gallery name</label><input id="gallery" name="gallery" type="text" autocomplete="username" placeholder="smith-family" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" autocapitalize="none" spellcheck="false" required>' : '';
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Client Area | Tracey Ahrendt</title><style>body{font:18px system-ui;background:#faf8f5;color:#302c29;max-width:440px;margin:8vh auto;padding:24px}a{color:inherit}h1{font:normal 2.5rem Georgia}input,button{box-sizing:border-box;width:100%;padding:14px;margin:12px 0 24px;font:inherit}button{background:#302c29;color:white;border:0;cursor:pointer}input{border:1px solid #8c8178;border-radius:3px}label{display:block}</style><main><a href="/">Tracey Ahrendt · Home</a><h1>${clientArea ? 'Client Area' : 'Private photo gallery'}</h1><p>${clientArea ? 'Enter the gallery name and password shared with you to view your photos.' : 'Enter the password shared with you to view your photos.'}</p>${error ? '<p role="alert">Gallery name or password incorrect. Please try again.</p>' : ''}<form method="post"${clientArea ? ' action="/client-area/_login"' : ''}>${galleryField}<label for="password">Gallery password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"><button>View photos</button></form></main></html>`, {status: error ? 401 : 200, headers: {'Content-Type':'text/html; charset=utf-8'}});
@@ -81,7 +85,8 @@ export default async function handler(request, context) {
     const variable = `GALLERY_PASSWORD_${slug.replaceAll('-', '_').toUpperCase()}`;
     const configuredPassword = Netlify.env.get(variable);
     const secret = Netlify.env.get('GALLERY_SESSION_SECRET');
-    if (typeof configuredPassword !== 'string' || !configuredPassword.trim() || configuredPassword.length > 256 || !secret || secret.length < 43) return secure(clientArea ? login(true, true) : new Response('Gallery unavailable', {status:503}));
+    if (typeof configuredPassword !== 'string' || !configuredPassword.trim() || configuredPassword.length > 256) return secure(clientArea ? login(true, true) : unavailable('password-config'));
+    if (!secret || secret.length < 43) return secure(clientArea ? login(true, true) : unavailable('session-config'));
     const cookieName = `__Host-gallery-${slug}`;
     const token = (request.headers.get('cookie') || '').split(';').map(s => s.trim()).find(s => s.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
     const [version, signature, extra] = token.split('.');
@@ -106,7 +111,7 @@ export default async function handler(request, context) {
     return response;
   } catch {
     // Never expose a protected file when configuration or authentication fails.
-    return secure(new Response('Gallery unavailable', {status:503}));
+    return secure(unavailable('runtime'));
   }
 }
 export const config = { path: '/*', onError: 'fail' };
