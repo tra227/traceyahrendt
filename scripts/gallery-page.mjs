@@ -73,13 +73,13 @@ export function galleryPage(slug, title, photos) {
   <form id="print-options-form">
     <div class="print-options-heading"><h2 id="print-options-title">Choose your prints</h2><button type="button" class="print-options-cancel" aria-label="Close print options">×</button></div>
     <p id="print-options-photo" class="filename"></p>
-    <p id="print-options-help">Enter a quantity for each size you would like. Leave other sizes at 0. All sizes are in inches.</p>
-    <label class="print-finish-label" for="print-finish">Print finish</label>
-    <select id="print-finish" required><option value="">Choose a finish</option><option value="matte">Matte</option><option value="gloss">Gloss</option></select>
-    <div class="print-size-heading"><span>Print size / each</span><span>Quantity</span><span>Subtotal</span></div>
-    ${printSizes.map(({size,cents}) => `<label class="print-size-row"><span>${size.replace('x', ' × ')} inches<small>${money(cents)} each</small></span><input type="number" data-print-size="${size}" data-price-cents="${cents}" aria-label="Quantity for ${size.replace('x', ' by ')} inches" min="0" max="99" step="1" value="0" inputmode="numeric" required><span data-line-total="${size}">$0.00</span></label>`).join('')}
+    <p id="print-options-help">Enter quantities in the Matte and Gloss columns for each size. You can choose both finishes. Leave unwanted options at 0. All sizes are in inches.</p>
+    <table class="print-size-table">
+      <thead><tr><th scope="col">Size / each</th><th scope="col">Matte qty</th><th scope="col">Gloss qty</th><th scope="col">Subtotal</th></tr></thead>
+      <tbody>${printSizes.map(({size,cents}) => `<tr><th scope="row">${size.replace('x', ' × ')} inches<small>${money(cents)} each</small></th>${['matte', 'gloss'].map(finish => `<td><input type="number" data-print-size="${size}" data-price-cents="${cents}" data-print-finish="${finish}" aria-label="${finish === 'matte' ? 'Matte' : 'Gloss'} quantity for ${size.replace('x', ' by ')} inches" min="0" max="99" step="1" value="0" inputmode="numeric" required></td>`).join('')}<td data-line-total="${size}">$0.00</td></tr>`).join('')}</tbody>
+    </table>
     <div class="print-options-totals" aria-live="polite"><p id="print-photo-subtotal">This photo: $0.00</p><p id="print-draft-total">Print total: $0.00 USD</p></div>
-    <p id="print-options-error" role="alert" hidden>Choose Matte or Gloss and at least one print. Quantities must be whole numbers from 0 to 99.</p>
+    <p id="print-options-error" role="alert" hidden>Choose at least one print in either finish. Quantities must be whole numbers from 0 to 99.</p>
     <div class="print-options-actions"><button type="button" class="button button-outline print-options-remove" hidden>Remove photo</button><button class="button" type="submit">Save print choices</button><button type="button" class="print-options-cancel text-button">Cancel</button></div>
   </form>
 </dialog>
