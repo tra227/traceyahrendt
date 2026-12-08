@@ -18,7 +18,7 @@
 
   function syncSelection() {
     select.setAttribute('aria-pressed', String(boxes[index].checked));
-    select.textContent = boxes[index].checked ? '✓ Selected for print' : 'Select for print';
+    select.textContent = boxes[index].checked ? '✓ Edit print sizes' : 'Select for print';
   }
   function showPhoto(value) {
     index = Math.max(0, Math.min(links.length - 1, value));
@@ -46,8 +46,7 @@
   }));
   boxes.forEach(box => box.addEventListener('change', () => { if (dialog.open) syncSelection(); }));
   select.addEventListener('click', () => {
-    boxes[index].checked = !boxes[index].checked;
-    boxes[index].dispatchEvent(new Event('change', {bubbles:true}));
+    boxes[index].dispatchEvent(new Event('editprints'));
   });
   previous.addEventListener('click', () => showPhoto(index - 1));
   next.addEventListener('click', () => showPhoto(index + 1));

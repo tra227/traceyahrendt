@@ -8,6 +8,8 @@ export function galleryPage(slug, title, photos) {
         <span class="preview-hint" aria-hidden="true">View photo</span>
       </a>
       <label class="photo-choice"><input type="checkbox" data-print-photo="${escape(photo.name)}"><span><strong>Select for print</strong><span class="filename">${escape(photo.name)}</span></span></label>
+      <p class="print-summary" data-print-summary="${index}" hidden></p>
+      <button class="edit-prints" type="button" data-edit-prints="${index}" hidden>Edit print sizes</button>
       <a class="photo-download" href="${escape(encodeURIComponent(photo.name))}" download="${escape(photo.name)}" aria-label="Download ${escape(photo.name)}">Download photo <span aria-hidden="true">↓</span></a>
     </article>`).join('\n');
   return `<!doctype html>
@@ -38,12 +40,13 @@ export function galleryPage(slug, title, photos) {
     <div class="selection-bar"><p data-selection-status role="status" aria-live="polite">0 photos selected</p><a class="button button-outline" href="#print-request">Review &amp; send selections <span aria-hidden="true">↓</span></a></div>
     <div class="photos">${cards}</div>
     <section class="request" id="print-request">
-      <div><p class="eyebrow">Your favorites, in print</p><h2>Send your selections</h2><p>Add sizes, quantities, or questions below. Tracey will follow up to confirm details and pricing.</p><p class="session-note">This is a print request. No payment is taken here.</p></div>
+      <div><p class="eyebrow">Your favorites, in print</p><h2>Send your selections</h2><p>Review your photo sizes and quantities, then add any notes or questions below. Tracey will follow up to confirm details and pricing.</p><p class="session-note">This is a print request. No payment is taken here.</p></div>
       <div class="request-fields">
+        <ul id="print-review" class="print-review" aria-label="Your print selections"></ul>
         <noscript><p>Please enable JavaScript to use the viewer and send print selections.</p></noscript>
         <label for="client-name">Your name</label><input id="client-name" name="name" autocomplete="name" required maxlength="200">
         <label for="client-email">Your email</label><input id="client-email" name="email" type="email" autocomplete="email" required maxlength="254">
-        <label for="print-notes">Notes — sizes and quantities</label><textarea id="print-notes" name="notes" maxlength="5000" placeholder="For example: 001.jpg — two 5×7 prints; 003.jpg — one 8×10 print."></textarea>
+        <label for="print-notes">Notes (optional)</label><textarea id="print-notes" name="notes" maxlength="5000" placeholder="Any special requests or questions for Tracey?"></textarea>
         <button class="button" type="submit" disabled>Send print selections</button>
       </div>
     </section>
@@ -56,6 +59,17 @@ export function galleryPage(slug, title, photos) {
     <p class="viewer-error" role="alert" hidden>Photo could not load. Close this viewer and try signing in again.</p>
     <div class="viewer-bottom"><p>Use arrow keys or swipe to browse. Press Esc to close.</p><div class="viewer-actions"><a class="button viewer-download" href="${escape(encodeURIComponent(photos[0].name))}" download="${escape(photos[0].name)}">Download photo <span aria-hidden="true">↓</span></a><button class="button viewer-select" type="button" aria-pressed="false">Select for print</button></div></div>
   </div>
+</dialog>
+<dialog id="print-options" aria-labelledby="print-options-title" aria-describedby="print-options-help">
+  <form id="print-options-form">
+    <div class="print-options-heading"><h2 id="print-options-title">Choose your prints</h2><button type="button" class="print-options-cancel" aria-label="Close print options">×</button></div>
+    <p id="print-options-photo" class="filename"></p>
+    <p id="print-options-help">Enter a quantity for each size you would like. Leave other sizes at 0. All sizes are in inches.</p>
+    <div class="print-size-heading"><span>Print size</span><span>Quantity</span></div>
+    ${['4x6', '5x7', '8x10', '11x14', '16x20'].map(size => `<label class="print-size-row"><span>${size.replace('x', ' × ')} inches</span><input type="number" data-print-size="${size}" aria-label="Quantity for ${size.replace('x', ' by ')} inches" min="0" max="99" step="1" value="0" inputmode="numeric" required></label>`).join('')}
+    <p id="print-options-error" role="alert" hidden>Choose at least one print. Quantities must be whole numbers from 0 to 99.</p>
+    <div class="print-options-actions"><button type="button" class="button button-outline print-options-remove" hidden>Remove photo</button><button class="button" type="submit">Save print choices</button><button type="button" class="print-options-cancel text-button">Cancel</button></div>
+  </form>
 </dialog>
 </body>
 </html>`;

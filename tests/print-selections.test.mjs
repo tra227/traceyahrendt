@@ -3,30 +3,63 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 const source = readFileSync(new URL('../static/js/print-selections.js', import.meta.url),'utf8');
-test('print selections serialize filenames, update count and prevent empty requests', () => {
-  const listeners = {};
-  const boxes = ['001.jpg','002.jpg'].map(name => ({checked:false, dataset:{printPhoto:name}, addEventListener(event, fn){this.change=fn;}, focus(){this.focused=true;}}));
-  const selections = {value:''}, status = {}, button = {};
-  const form = {
-    querySelectorAll: () => boxes,
-    querySelector: selector => ({'[name="selected-photos"]':selections,'[data-selection-status]':status,'button[type="submit"]':button})[selector],
-    addEventListener: (event, fn) => { listeners[event] = fn; }
-  };
-  runInNewContext(source,{document:{querySelector:()=>form},window:{addEventListener:(event,fn)=>{listeners[event]=fn;}}});
+test('print sizes and quantities save, edit, cancel, remove and serialize correctly', () => {
+  class Element {
+    constructor(data = {}) { Object.assign(this,{listeners:{},hidden:false,checked:false,value:'',dataset:{}},data); }
+    addEventListener(type,fn) { (this.listeners[type] ||= []).push(fn); }
+    dispatchEvent(event) { for (const fn of this.listeners[event.type] || []) fn(event); }
+    focus() { this.focused=true; }
+  }
+  const fire=(el,type) => el.dispatchEvent({type,preventDefault(){this.prevented=true;}});
+  const boxes=['001.jpg','002.jpg'].map(name=>new Element({dataset:{printPhoto:name}}));
+  const summaries=boxes.map(()=>new Element()), edits=boxes.map(()=>new Element());
+  const selections=new Element(), status=new Element(), button=new Element();
+  const review={items:[],replaceChildren(){this.items=[];},append(item){this.items.push(item);}};
+  const form=new Element();
+  form.querySelectorAll=()=>boxes;
+  form.querySelector=selector => ({'[name="selected-photos"]':selections,'[data-selection-status]':status,'button[type="submit"]':button,'#print-review':review}[selector] || (selector.startsWith('[data-print-summary') ? summaries[Number(selector.match(/"(\d+)"/)[1])] : edits[Number(selector.match(/"(\d+)"/)[1])]));
+  const inputs=['4x6','5x7','8x10','11x14','16x20'].map(size=>new Element({dataset:{printSize:size}}));
+  const options=new Element(), error=new Element(), remove=new Element(), cancel=new Element(), filename=new Element();
+  const dialog=new Element();
+  dialog.querySelector=selector=>({'form':options,'#print-options-error':error,'.print-options-remove':remove,'#print-options-photo':filename})[selector];
+  dialog.querySelectorAll=selector=>selector==='[data-print-size]' ? inputs : [cancel];
+  dialog.showModal=()=>{dialog.open=true;};
+  dialog.close=()=>{dialog.open=false;fire(dialog,'close');};
+  const document={querySelector:selector=>selector==='#print-selections'?form:dialog,createElement:()=>new Element(),body:{classList:{add(){},remove(){}}}};
+  runInNewContext(source,{document,window:{addEventListener(){}},Event:class {constructor(type){this.type=type;}}});
   assert.equal(button.disabled,true);
-  boxes[0].checked=true; boxes[0].change();
-  assert.equal(selections.value,'001.jpg');
-  assert.equal(status.textContent,'1 photo selected');
+  boxes[0].checked=true;fire(boxes[0],'change');
+  assert.equal(dialog.open,true);
+  fire(options,'submit');
+  assert.equal(error.hidden,false);
+  assert.equal(button.disabled,true);
+  inputs[0].value='2';inputs[2].value='1';fire(options,'submit');
+  assert.equal(dialog.open,false);
+  assert.equal(boxes[0].checked,true);
+  assert.equal(selections.value,'001.jpg — 4 × 6 inches: 2; 8 × 10 inches: 1');
+  assert.equal(review.items[0].textContent,selections.value);
   assert.equal(button.disabled,false);
-  boxes[1].checked=true;
-  listeners.submit({preventDefault(){assert.fail('Valid selections blocked');}});
-  assert.equal(selections.value,'001.jpg\n002.jpg');
-  boxes[0].checked=false; boxes[1].checked=false;
-  let blocked=false;
-  listeners.submit({preventDefault(){blocked=true;}});
-  assert.equal(blocked,true);
-  assert.equal(boxes[0].focused,true);
+  fire(edits[0],'click');
+  assert.equal(inputs[0].value,'2');
+  inputs[0].value='9';fire(cancel,'click');
+  assert.match(selections.value,/inches: 2/);
+  fire(edits[0],'click');inputs[0].value='1.5';fire(options,'submit');
+  assert.equal(error.hidden,false);
+  assert.match(selections.value,/inches: 2/);
+  inputs[0].value='3';fire(options,'submit');
+  assert.match(selections.value,/inches: 3/);
+  fire(boxes[1],'editprints');inputs[4].value='4';fire(options,'submit');
+  assert.match(selections.value,/002.jpg — 16 × 20 inches: 4/);
+  assert.equal(status.textContent,'2 photos selected');
+  fire(edits[0],'click');fire(remove,'click');
+  assert.equal(boxes[0].checked,false);
+  assert.doesNotMatch(selections.value,/001.jpg/);
+  boxes[1].checked=false;fire(boxes[1],'change');
   assert.equal(selections.value,'');
+  assert.equal(button.disabled,true);
+  let prevented=false;
+  form.dispatchEvent({type:'submit',preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);
 });
 test('public Netlify declaration matches gallery submission schema without private data', () => {
   const declaration = readFileSync(new URL('../static/print-requests/index.html',import.meta.url),'utf8');

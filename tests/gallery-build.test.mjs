@@ -29,6 +29,8 @@ test('gallery build keeps originals under protected path and removes stale files
     assert.match(page,/src="\/js\/print-selections.js"/);
     assert.match(page,/name="notes"/);
     assert.match(page,/<dialog id="photo-viewer"/);
+    assert.match(page,/<dialog id="print-options"/);
+    for (const size of ['4x6','5x7','8x10','11x14','16x20']) assert.ok(page.includes(`data-print-size="${size}"`));
     assert.match(page,/data-view-photo="0"/);
     assert.match(page,/class="photo-download" href="photo.jpg" download="photo.jpg"/);
     assert.match(page,/class="button viewer-download" href="photo.jpg" download="photo.jpg"/);
