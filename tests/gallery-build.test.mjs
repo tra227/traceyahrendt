@@ -33,8 +33,12 @@ test('gallery build keeps originals under protected path and removes stale files
     assert.doesNotMatch(page,/<select id="print-finish"/);
     assert.match(page,/Matte qty/);
     assert.match(page,/Gloss qty/);
-    assert.equal((page.match(/data-print-finish="matte"/g) || []).length,5);
-    assert.equal((page.match(/data-print-finish="gloss"/g) || []).length,5);
+    assert.match(page,/data-print-tab="color"/);
+    assert.match(page,/data-print-tab="bw"/);
+    assert.equal((page.match(/data-print-version="color"/g) || []).length,10);
+    assert.equal((page.match(/data-print-version="bw"/g) || []).length,10);
+    assert.equal((page.match(/data-print-finish="matte"/g) || []).length,10);
+    assert.equal((page.match(/data-print-finish="gloss"/g) || []).length,10);
     for (const [size,cents] of [['4x6',1000],['5x7',1500],['8x10',2500],['11x14',4500],['16x20',8500]]) assert.ok(page.includes(`data-print-size="${size}" data-price-cents="${cents}"`));
     assert.match(page,/name="print-total"/);
     assert.match(page,/data-view-photo="0"/);

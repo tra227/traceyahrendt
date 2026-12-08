@@ -9,6 +9,7 @@ test('print sizes and quantities save, edit, cancel, remove and serialize correc
     addEventListener(type,fn) { (this.listeners[type] ||= []).push(fn); }
     dispatchEvent(event) { for (const fn of this.listeners[event.type] || []) fn(event); }
     focus() { this.focused=true; }
+    setAttribute(name,value) { this[name]=value; }
   }
   const fire=(el,type) => el.dispatchEvent({type,preventDefault(){this.prevented=true;}});
   const boxes=['001.jpg','002.jpg'].map(name=>new Element({dataset:{printPhoto:name}}));
@@ -19,17 +20,20 @@ test('print sizes and quantities save, edit, cancel, remove and serialize correc
   const form=new Element();
   form.querySelectorAll=()=>boxes;
   form.querySelector=selector => ({'[name="selected-photos"]':selections,'[data-selection-status]':status,'button[type="submit"]':button,'#print-review':review,'[name="print-total"]':totalField,'#print-total-bar':totalBar,'#print-total-review':totalReview}[selector] || (selector.startsWith('[data-print-summary') ? summaries[Number(selector.match(/"(\d+)"/)[1])] : edits[Number(selector.match(/"(\d+)"/)[1])]));
-  const inputs=['4x6','5x7','8x10','11x14','16x20'].flatMap((size,i)=>['matte','gloss'].map(finish=>new Element({dataset:{printSize:size,printFinish:finish,priceCents:[1000,1500,2500,4500,8500][i]}})));
-  const lineTotals=Object.fromEntries(inputs.map(input=>[input.dataset.printSize,new Element()]));
+  const inputs=['color','bw'].flatMap(version=>['4x6','5x7','8x10','11x14','16x20'].flatMap((size,i)=>['matte','gloss'].map(finish=>new Element({dataset:{printSize:size,printFinish:finish,printVersion:version,priceCents:[1000,1500,2500,4500,8500][i]}}))));
+  const tabs=['color','bw'].map(version=>new Element({dataset:{printTab:version}}));
+  const panels=['color','bw'].map(version=>new Element({dataset:{printPanel:version}}));
+  const counts={color:new Element(),bw:new Element()};
+  const lineTotals=Object.fromEntries(inputs.map(input=>[`${input.dataset.printVersion}:${input.dataset.printSize}`,new Element()]));
   const options=new Element(), error=new Element(), remove=new Element(), cancel=new Element(), filename=new Element();
   const dialog=new Element();
-  dialog.querySelector=selector=>({'form':options,'#print-options-error':error,'.print-options-remove':remove,'#print-options-photo':filename,'#print-photo-subtotal':photoSubtotal,'#print-draft-total':draftTotal})[selector] || lineTotals[selector.match(/data-line-total="([^"]+)"/)?.[1]];
-  dialog.querySelectorAll=selector=>selector==='[data-print-size]' ? inputs : [cancel];
+  dialog.querySelector=selector=>({'form':options,'#print-options-error':error,'.print-options-remove':remove,'#print-options-photo':filename,'#print-photo-subtotal':photoSubtotal,'#print-draft-total':draftTotal})[selector] || lineTotals[selector.match(/data-line-total="([^"]+)"/)?.[1]] || counts[selector.match(/data-version-count="([^"]+)"/)?.[1]];
+  dialog.querySelectorAll=selector=>({'[data-print-size]':inputs,'[data-print-tab]':tabs,'[data-print-panel]':panels})[selector] || [cancel];
   dialog.showModal=()=>{dialog.open=true;};
   dialog.close=()=>{dialog.open=false;fire(dialog,'close');};
   const document={querySelector:selector=>selector==='#print-selections'?form:dialog,createElement:()=>new Element(),body:{classList:{add(){},remove(){}}}};
   runInNewContext(source,{document,window:{addEventListener(){}},Event:class {constructor(type){this.type=type;}}});
-  const qty=(size,finish)=>inputs.find(input=>input.dataset.printSize===size && input.dataset.printFinish===finish);
+  const qty=(size,finish,version='color')=>inputs.find(input=>input.dataset.printSize===size && input.dataset.printFinish===finish && input.dataset.printVersion===version);
   assert.equal(button.disabled,true);
   boxes[0].checked=true;fire(boxes[0],'change');
   assert.equal(dialog.open,true);
@@ -37,13 +41,13 @@ test('print sizes and quantities save, edit, cancel, remove and serialize correc
   assert.equal(error.hidden,false);
   qty('4x6','matte').value='2';qty('4x6','gloss').value='1';qty('8x10','gloss').value='1';
   fire(qty('4x6','matte'),'input');
-  assert.equal(lineTotals['4x6'].textContent,'$30.00');
+  assert.equal(lineTotals['color:4x6'].textContent,'$30.00');
   assert.equal(photoSubtotal.textContent,'This photo: $55.00');
   assert.equal(draftTotal.textContent,'Print total: $55.00 USD');
   fire(options,'submit');
   assert.equal(dialog.open,false);
   assert.equal(boxes[0].checked,true);
-  assert.equal(selections.value,'001.jpg — 4 × 6 inches (Matte): 2 × $10.00 = $20.00; 4 × 6 inches (Gloss): 1 × $10.00 = $10.00; 8 × 10 inches (Gloss): 1 × $25.00 = $25.00 — subtotal $55.00');
+  assert.equal(selections.value,'001.jpg — 4 × 6 inches (Color, Matte): 2 × $10.00 = $20.00; 4 × 6 inches (Color, Gloss): 1 × $10.00 = $10.00; 8 × 10 inches (Color, Gloss): 1 × $25.00 = $25.00 — subtotal $55.00');
   assert.equal(totalField.value,'$55.00 USD');
   assert.equal(review.items[0].textContent,selections.value);
   fire(edits[0],'click');
@@ -60,7 +64,7 @@ test('print sizes and quantities save, edit, cancel, remove and serialize correc
   assert.equal(dialog.open,true);
   assert.equal(totalField.value,'$55.00 USD');
   qty('4x6','gloss').value='-1';fire(qty('4x6','gloss'),'input');
-  assert.equal(lineTotals['4x6'].textContent,'—');
+  assert.equal(lineTotals['color:4x6'].textContent,'—');
   fire(options,'submit');assert.equal(dialog.open,true);
   qty('4x6','gloss').value='100';fire(options,'submit');assert.equal(dialog.open,true);
   qty('4x6','gloss').value='2';fire(options,'submit');
@@ -68,14 +72,14 @@ test('print sizes and quantities save, edit, cancel, remove and serialize correc
   fire(boxes[1],'editprints');
   assert.ok(inputs.every(input=>input.value==='0'));
   qty('16x20','gloss').value='4';fire(options,'submit');
-  assert.match(selections.value,/002.jpg — 16 × 20 inches \(Gloss\): 4/);
+  assert.match(selections.value,/002.jpg — 16 × 20 inches \(Color, Gloss\): 4/);
   assert.equal(status.textContent,'2 photos selected');
   assert.equal(totalField.value,'$405.00 USD');
   assert.equal(totalBar.textContent,'$405.00 total');
   assert.equal(totalReview.textContent,'Print total: $405.00 USD');
   fire(edits[0],'click');
   qty('4x6','gloss').value='0';fire(options,'submit');
-  assert.doesNotMatch(selections.value,/4 × 6 inches \(Gloss\)/);
+  assert.doesNotMatch(selections.value,/4 × 6 inches \(Color, Gloss\)/);
   assert.equal(totalField.value,'$385.00 USD');
   fire(edits[0],'click');fire(remove,'click');
   assert.equal(boxes[0].checked,false);
@@ -88,6 +92,30 @@ test('print sizes and quantities save, edit, cancel, remove and serialize correc
   let prevented=false;
   form.dispatchEvent({type:'submit',preventDefault(){prevented=true;}});
   assert.equal(prevented,true);
+  fire(boxes[0],'editprints');
+  qty('4x6','matte').value='1';
+  fire(tabs[1],'click');
+  assert.equal(panels[0].hidden,true);
+  assert.equal(panels[1].hidden,false);
+  qty('4x6','matte','bw').value='2';qty('4x6','gloss','bw').value='1';
+  fire(qty('4x6','matte','bw'),'input');
+  assert.equal(photoSubtotal.textContent,'This photo: $40.00');
+  assert.equal(counts.color.textContent,'(1)');
+  assert.equal(counts.bw.textContent,'(3)');
+  fire(options,'submit');
+  assert.match(selections.value,/4 × 6 inches \(Color, Matte\): 1/);
+  assert.match(selections.value,/4 × 6 inches \(Black & white, Matte\): 2/);
+  assert.match(selections.value,/4 × 6 inches \(Black & white, Gloss\): 1/);
+  assert.equal(totalField.value,'$40.00 USD');
+  fire(edits[0],'click');
+  assert.equal(qty('4x6','matte').value,'1');
+  assert.equal(qty('4x6','matte','bw').value,'2');
+  qty('4x6','matte','bw').value='-1';fire(options,'submit');
+  assert.equal(panels[1].hidden,false);
+  assert.equal(qty('4x6','matte','bw').focused,true);
+  fire(cancel,'click');
+  assert.equal(totalField.value,'$40.00 USD');
+
 });
 test('public Netlify declaration matches gallery submission schema without private data', () => {
   const declaration = readFileSync(new URL('../static/print-requests/index.html',import.meta.url),'utf8');
