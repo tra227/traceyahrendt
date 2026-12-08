@@ -4,7 +4,7 @@ Hi Tracey! You can change most of your website's words and photos without writin
 
 ## Quick start: change your About page
 
-1. Sign in to GitHub and open [the website repository](https://github.com/tra227/traceyahrendt).
+1. Sign in to GitHub and open [the website repository](https://github.com/tra227/traceyahrendt)..
 2. Select the `production` branch, then open `content/about.md`.
 3. Open the file editor. Change a sentence below the second `---` line. Keep the settings at the top intact for your first edit.
 4. Review the changes and commit them with a short message such as `Update About page introduction`. A commit saves a version of your changes.

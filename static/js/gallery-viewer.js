@@ -7,6 +7,7 @@
   const title = dialog.querySelector('#viewer-title');
   const position = dialog.querySelector('#viewer-position');
   const select = dialog.querySelector('.viewer-select');
+  const download = dialog.querySelector('.viewer-download');
   const previous = dialog.querySelector('.viewer-prev');
   const next = dialog.querySelector('.viewer-next');
   const close = dialog.querySelector('.viewer-close');
@@ -17,12 +18,15 @@
 
   function syncSelection() {
     select.setAttribute('aria-pressed', String(boxes[index].checked));
-    select.textContent = boxes[index].checked ? '✓ Selected for print' : 'Select for print';
+    select.textContent = boxes[index].checked ? '✓ Edit print sizes' : 'Select for print';
   }
   function showPhoto(value) {
     index = Math.max(0, Math.min(links.length - 1, value));
     error.hidden = true;
     image.src = links[index].href;
+    download.href = links[index].href;
+    download.download = boxes[index].dataset.printPhoto;
+    download.setAttribute('aria-label', `Download ${boxes[index].dataset.printPhoto}`);
     image.alt = links[index].querySelector('img').alt;
     title.textContent = boxes[index].dataset.printPhoto;
     position.textContent = `Photo ${index + 1} of ${links.length}`;
@@ -42,8 +46,7 @@
   }));
   boxes.forEach(box => box.addEventListener('change', () => { if (dialog.open) syncSelection(); }));
   select.addEventListener('click', () => {
-    boxes[index].checked = !boxes[index].checked;
-    boxes[index].dispatchEvent(new Event('change', {bubbles:true}));
+    boxes[index].dispatchEvent(new Event('editprints'));
   });
   previous.addEventListener('click', () => showPhoto(index - 1));
   next.addEventListener('click', () => showPhoto(index + 1));

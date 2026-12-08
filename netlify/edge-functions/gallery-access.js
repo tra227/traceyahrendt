@@ -13,12 +13,12 @@ function equal(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-export async function verifyPassword(password, record) {
-  const [scheme, iterations, salt, hash] = record.split('$');
-  if (scheme !== 'pbkdf2' || iterations !== '600000' || !/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{64}$/.test(hash)) throw new Error('Invalid password hash');
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations: 600000 }, key, 256);
-  return equal(hex(bits), hash);
+export async function verifyPassword(password, expected) {
+  // Compare fixed-length digests to avoid revealing password length or prefixes.
+  // Environment variables contain the chosen password, not a precomputed hash.
+  const digest = async value => hex(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
+  const [actualDigest, expectedDigest] = await Promise.all([digest(password), digest(expected)]);
+  return equal(actualDigest, expectedDigest);
 }
 function secure(response, allowScripts = false) {
   const result = new Response(response.body, response);
@@ -33,6 +33,10 @@ function secure(response, allowScripts = false) {
   result.headers.set('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (allowScripts) result.headers.set('Content-Security-Policy', result.headers.get('Content-Security-Policy') + "; script-src 'self'");
   return result;
+}
+function unavailable(code) {
+  // Safe diagnostics only: never include variable values or exception details.
+  return new Response('Gallery unavailable', {status:503, headers:{'X-Gallery-Error':code}});
 }
 function login(error = false, clientArea = false) {
   const galleryField = clientArea ? '<label for="gallery">Gallery name</label><input id="gallery" name="gallery" type="text" autocomplete="username" placeholder="smith-family" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" autocapitalize="none" spellcheck="false" required>' : '';
@@ -78,21 +82,22 @@ export default async function handler(request, context) {
     if (clientArea && (request.method !== 'POST' || path !== '/client-area/_login')) return secure(new Response('Method not allowed', {status:405}));
     const slug = clientArea ? (form.get('gallery') || '').trim().toLowerCase() : path.slice(prefix.length).split('/')[0];
     if (slug.length > 100 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return secure(clientArea ? login(true, true) : new Response('Not found', {status:404}));
-    const variable = `GALLERY_PASSWORD_HASH_${slug.replaceAll('-', '_').toUpperCase()}`;
-    const record = Netlify.env.get(variable);
+    const variable = `GALLERY_PASSWORD_${slug.replaceAll('-', '_').toUpperCase()}`;
+    const configuredPassword = Netlify.env.get(variable);
     const secret = Netlify.env.get('GALLERY_SESSION_SECRET');
-    if (typeof record !== 'string' || !/^pbkdf2\$600000\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(record) || !secret || secret.length < 43) return secure(clientArea ? login(true, true) : new Response('Gallery unavailable', {status:503}));
+    if (typeof configuredPassword !== 'string' || !configuredPassword.trim() || configuredPassword.length > 256) return secure(clientArea ? login(true, true) : unavailable('password-config'));
+    if (!secret || secret.length < 43) return secure(clientArea ? login(true, true) : unavailable('session-config'));
     const cookieName = `__Host-gallery-${slug}`;
     const token = (request.headers.get('cookie') || '').split(';').map(s => s.trim()).find(s => s.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
     const [version, signature, extra] = token.split('.');
     // Honor unexpired legacy cookies, upgrading them on the next gallery visit.
     const validVersion = version === 'v2' || (/^\d+$/.test(version || '') && Number(version) > Math.floor(Date.now() / 1000));
-    const authenticated = extra === undefined && validVersion && equal(signature || '', await sign(secret, `${slug}:${record}:${version}`));
-    const persistentCookie = async () => `${cookieName}=v2.${await sign(secret, `${slug}:${record}:v2`)}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}`;
+    const authenticated = extra === undefined && validVersion && equal(signature || '', await sign(secret, `${slug}:${configuredPassword}:${version}`));
+    const persistentCookie = async () => `${cookieName}=v2.${await sign(secret, `${slug}:${configuredPassword}:v2`)}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE}`;
     if (request.method === 'POST') {
       if (!clientArea && path !== `${prefix}${slug}/_login`) return secure(new Response('Not found', {status:404}));
       const password = form.get('password') || '';
-      if (password.length > 256 || !await verifyPassword(password, record)) return secure(login(true, clientArea));
+      if (password.length > 256 || !await verifyPassword(password, configuredPassword)) return secure(login(true, clientArea));
       return secure(new Response(null, {status:303, headers:{Location:`${prefix}${slug}/`, 'Set-Cookie':await persistentCookie()}}));
     }
     if (!['GET', 'HEAD'].includes(request.method)) return secure(new Response('Method not allowed', {status:405}));
@@ -106,7 +111,7 @@ export default async function handler(request, context) {
     return response;
   } catch {
     // Never expose a protected file when configuration or authentication fails.
-    return secure(new Response('Gallery unavailable', {status:503}));
+    return secure(unavailable('runtime'));
   }
 }
 export const config = { path: '/*', onError: 'fail' };
