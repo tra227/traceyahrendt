@@ -30,7 +30,8 @@ test('gallery build keeps originals under protected path and removes stale files
     assert.match(page,/name="notes"/);
     assert.match(page,/<dialog id="photo-viewer"/);
     assert.match(page,/<dialog id="print-options"/);
-    for (const size of ['4x6','5x7','8x10','11x14','16x20']) assert.ok(page.includes(`data-print-size="${size}"`));
+    for (const [size,cents] of [['4x6',1000],['5x7',1500],['8x10',2500],['11x14',4500],['16x20',8500]]) assert.ok(page.includes(`data-print-size="${size}" data-price-cents="${cents}"`));
+    assert.match(page,/name="print-total"/);
     assert.match(page,/data-view-photo="0"/);
     assert.match(page,/class="photo-download" href="photo.jpg" download="photo.jpg"/);
     assert.match(page,/class="button viewer-download" href="photo.jpg" download="photo.jpg"/);
