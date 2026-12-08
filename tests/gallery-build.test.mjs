@@ -15,8 +15,15 @@ test('gallery build keeps originals under protected path and removes stale files
     await writeFile(join(source,'photo.jpg'),'dummy-image');
     const empty = join(cwd,'assets/images/client-gallery/vento');
     await mkdir(empty,{recursive:true});
-    await writeFile(join(empty,'gallery.json'),JSON.stringify({title:'Vento'}));
+    const automatic = join(cwd,'assets/images/client-gallery/smith-family');
+    await mkdir(automatic,{recursive:true});
+    await writeFile(join(automatic,'001.jpg'),'automatic-gallery-photo');
     execFileSync(process.execPath,[builder],{cwd});
+    const automaticPage = await readFile(join(cwd,'public/client-area/smith-family/index.html'),'utf8');
+    assert.match(automaticPage,/<h1>Smith Family<\/h1>/);
+    assert.match(automaticPage,/name="gallery" value="smith-family"/);
+    assert.match(automaticPage,/name="gallery-title" value="Smith Family"/);
+    assert.equal(await readFile(join(cwd,'public/client-area/smith-family/001.jpg'),'utf8'),'automatic-gallery-photo');
     const page = await readFile(join(cwd,'public/client-area/family/index.html'),'utf8');
     assert.match(page,/Family &lt;test&gt;/);
     await assert.rejects(access(join(cwd,'public/client-area/vento')));
