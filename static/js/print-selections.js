@@ -10,6 +10,7 @@
   const optionsForm = dialog.querySelector('form');
   const quantities = [...dialog.querySelectorAll('[data-print-size]')];
   const error = dialog.querySelector('#print-options-error');
+  const finish = dialog.querySelector('#print-finish');
   const remove = dialog.querySelector('.print-options-remove');
   const totalField = form.querySelector('[name="print-total"]');
   const totalBar = form.querySelector('#print-total-bar');
@@ -22,8 +23,8 @@
   const money = cents => `$${(cents / 100).toFixed(2)}`;
   const subtotal = prints => prints.reduce((sum, p) => sum + p.quantity * p.cents, 0);
   const total = () => [...choices.values()].reduce((sum, prints) => sum + subtotal(prints), 0);
-  const describe = prints => prints.map(p => `${p.size.replace('x', ' × ')} inches: ${p.quantity} × ${money(p.cents)} = ${money(p.quantity * p.cents)}`).join('; ');
-  const readPrints = () => quantities.map(input => ({size:input.dataset.printSize, quantity:input.value.trim() === '' ? NaN : Number(input.value), cents:Number(input.dataset.priceCents)}));
+  const describe = prints => `${prints[0].finish === 'matte' ? 'Matte' : 'Gloss'} finish; ` + prints.map(p => `${p.size.replace('x', ' × ')} inches: ${p.quantity} × ${money(p.cents)} = ${money(p.quantity * p.cents)}`).join('; ');
+  const readPrints = () => quantities.map(input => ({size:input.dataset.printSize, quantity:input.value.trim() === '' ? NaN : Number(input.value), cents:Number(input.dataset.priceCents), finish:finish.value}));
   const invalid = prints => prints.some(p => !Number.isInteger(p.quantity) || p.quantity < 0 || p.quantity > 99);
   function updateDraft() {
     const prints = readPrints();
@@ -75,6 +76,7 @@
     current = index;
     const saved = choices.get(index) || [];
     dialog.querySelector('#print-options-photo').textContent = boxes[index].dataset.printPhoto;
+    finish.value = saved[0]?.finish || '';
     quantities.forEach(input => { input.value = String(saved.find(p => p.size === input.dataset.printSize)?.quantity || 0); });
     error.hidden = true;
     updateDraft();
@@ -101,7 +103,7 @@
   optionsForm.addEventListener('submit', event => {
     event.preventDefault();
     const prints = readPrints();
-    if (invalid(prints) || !prints.some(p => p.quantity > 0)) {
+    if (!['matte', 'gloss'].includes(finish.value) || invalid(prints) || !prints.some(p => p.quantity > 0)) {
       error.hidden = false;
       return;
     }
